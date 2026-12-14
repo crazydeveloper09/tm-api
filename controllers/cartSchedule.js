@@ -12,8 +12,12 @@ app.use(methodOverride("_method"))
 
 export const getCurrentCartDay = (req, res, next) => {
     const congregationID = req.user.username ? req.user._id : req.user.congregation;
+    const match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(req.query.date);
+    const dates = match ? [...new Set([req.query.date,
+        `${Number(match[1])}.${match[2].padStart(2, "0")}.${match[3]}`,
+        `${match[1].padStart(2, "0")}.${match[2].padStart(2, "0")}.${match[3]}`])] : [req.query.date];
     CartDay
-        .find({ $and: [{date: req.query.date}, {congregation: congregationID}] })
+        .find({ date: { $in: dates }, congregation: congregationID }).sort({ _id: 1 })
         .populate(["hours", { 
             path: 'hours',
             populate: {

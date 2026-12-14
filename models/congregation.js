@@ -37,6 +37,17 @@ const congregationSchema = new mongoose.Schema({
             ref: "Preacher"
         }
     ],
+    scheduleRules: [{
+        _id: false,
+        kind: String,
+        weekday: Number,
+        start: String,
+        end: String,
+        place: String,
+        meetingType: String,
+    }],
+    scheduleLocale: String,
+    monthlyPlanRevision: Number,
     mainCity: String,
     mainCityLatitude: Number,
     mainCityLongitude: Number,

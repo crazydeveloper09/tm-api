@@ -5,6 +5,10 @@ const meetingSchema = new mongoose.Schema({
     date: Date,
     type: String,
     month: String,
+    jwProgramPending: {
+        kind: { type: String, enum: ["week", "weekend"] },
+        locale: String,
+    },
     lead: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Preacher"

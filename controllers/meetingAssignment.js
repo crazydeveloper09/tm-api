@@ -5,7 +5,7 @@ import methodOverride from "method-override";
 import { __dirname } from "../app.js";
 import Meeting from "../models/meeting.js";
 import { sendNotificationToPreacher } from "../notifications.js";
-import i18n from "i18n";
+import { translate } from "../requestLocalization.js";
 const app = express();
 
 app.use(flash());
@@ -23,7 +23,7 @@ export const getListOfMeetingAssignments = (req, res, next) => {
 }
 
 export const createMeetingAssignment = (req, res, next) => {
-    i18n.setLocale(req.query.locale);
+
   Meeting
                 .findById(req.params.meeting_id)
                 .exec()
@@ -47,11 +47,11 @@ export const createMeetingAssignment = (req, res, next) => {
             }
             if(req.body.reader !== ""){
                 createdMeetingAssignment.reader = req.body.reader;
-                sendNotificationToPreacher(req.body.reader, `${createdMeetingAssignment.topic || createdMeetingAssignment.defaultTopic} - ${i18n.__("readerLabel")}`, meeting.date)
+                sendNotificationToPreacher(req.body.reader, `${createdMeetingAssignment.topic || createdMeetingAssignment.defaultTopic} - ${translate("readerLabel")}`, meeting.date)
             }
             if(req.body.helper !== ""){
                 createdMeetingAssignment.helper = req.body.helper;
-                sendNotificationToPreacher(req.body.helper, `${createdMeetingAssignment.topic || createdMeetingAssignment.defaultTopic} - ${i18n.__("helperLabel")}`, meeting.date)
+                sendNotificationToPreacher(req.body.helper, `${createdMeetingAssignment.topic || createdMeetingAssignment.defaultTopic} - ${translate("helperLabel")}`, meeting.date)
             }
             createdMeetingAssignment.save();
       
@@ -69,7 +69,7 @@ export const createMeetingAssignment = (req, res, next) => {
 
 
 export const editMeetingAssignment = (req, res, next) => {
-    i18n.setLocale(req.query.locale);
+
     MeetingAssignment
         .findById(req.params.meetingAssignment_id)
         .populate("meeting")
@@ -88,12 +88,12 @@ export const editMeetingAssignment = (req, res, next) => {
             }
             if(req.body.assignment.reader !== "" && meetingAssignment.reader?.toString() !== req.body.assignment.reader){
                 meetingAssignment.reader = req.body.assignment.reader;
-                sendNotificationToPreacher(req.body.assignment.reader, `${req.body.assignment.topic || req.body.assignment.defaultTopic} - ${i18n.__("readerLabel")}`, meetingAssignment.meeting.date)
+                sendNotificationToPreacher(req.body.assignment.reader, `${req.body.assignment.topic || req.body.assignment.defaultTopic} - ${translate("readerLabel")}`, meetingAssignment.meeting.date)
             }
             if(req.body.assignment.helper !== "" && meetingAssignment.helper?.toString() !== req.body.assignment.helper){
                 meetingAssignment.helper = req.body.assignment.helper;
                 console.log(req.body.assignment.helper)
-                sendNotificationToPreacher(req.body.assignment.helper, `${req.body.assignment.topic || req.body.assignment.defaultTopic} - ${i18n.__("helperLabel")}`, meetingAssignment.meeting.date)
+                sendNotificationToPreacher(req.body.assignment.helper, `${req.body.assignment.topic || req.body.assignment.defaultTopic} - ${translate("helperLabel")}`, meetingAssignment.meeting.date)
             }
             meetingAssignment.save();
             

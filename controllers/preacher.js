@@ -1,3 +1,4 @@
+import { translate } from "../requestLocalization.js";
 import express from "express";
 import Preacher from "../models/preacher.js";
 import flash from "connect-flash";
@@ -50,6 +51,7 @@ export const getAllPreachers = (req, res, next) => {
 
 
 export const createPreacher = (req, res, next) => {
+    if (req.user.constructor.modelName !== "Congregation") return res.sendStatus(403);
     Preacher
         .create({name: req.body.name})
         .then((createdPreacher) => {
@@ -68,21 +70,14 @@ export const createPreacher = (req, res, next) => {
 }
 
 export const editPreacher = (req, res, next) => {
+    if (req.user.constructor.modelName !== "Congregation") return res.sendStatus(403);
+    const { name, roles, privileges } = req.body.preacher ?? {};
     Preacher
-        .findByIdAndUpdate(req.params.preacher_id, req.body.preacher)
+        .findOneAndUpdate({ _id: req.params.preacher_id, congregation: req.user._id },
+            { $set: { name, roles, privileges } }, { new: true, omitUndefined: true })
         .exec()
-        .then((preacher) => {
-            preacher.name = req.body.preacher.name;
-            if(req.body.preacher.roles){
-                preacher.roles = typeof req.body.preacher.roles === 'string' ? [req.body.preacher.roles] : [...req.body.preacher.roles]
-            }
-            if(req.body.preacher.privileges){
-                preacher.privileges = typeof req.body.preacher.privileges === 'string' ? [req.body.preacher.privileges] : [...req.body.preacher.privileges]
-            }
-            preacher.save();
-            res.json(preacher);
-        })
-        .catch((err) => console.log(err))
+        .then(preacher => preacher ? res.json(preacher) : res.sendStatus(404))
+        .catch(next)
 }
 
 export const generateLinkForPreacher = (req, res, next) => {
@@ -103,7 +98,7 @@ export const preacherLogIn = (req, res, next) => {
     .then((preachers) => {
         const preacher = preachers.find((p) => p.link === req.body.link);
         if (!preacher) {
-            return res.json("Nie znaleziono takiego użytkownika");
+            return res.json(translate("preacherNotFound"));
         }
         const token = jwt.sign({ preacher: preacher._id }, process.env.JWT_SECRET);
         res.json({ token, preacher });

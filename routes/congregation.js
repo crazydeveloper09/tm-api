@@ -1,3 +1,4 @@
+import { generateMonthlyPlan, deleteMonthlyPlan, getWeeklyPlan, saveWeeklyPlan, previewMeetingMonth, fillMeetingProgram } from "../controllers/monthlyPlan.js";
 import express from "express";
 import {
     editCongregation,
@@ -12,6 +13,13 @@ import {
 import { isLoggedIn } from "../helpers.js";
 
 const router = express.Router({ mergeParams: true });
+
+router.get("/weekly-plan", isLoggedIn, getWeeklyPlan);
+router.put("/weekly-plan", isLoggedIn, saveWeeklyPlan);
+router.get("/monthly-plan/meetings/:month/preview", isLoggedIn, previewMeetingMonth);
+router.post("/meeting-program/:meetingId", isLoggedIn, fillMeetingProgram);
+router.post("/monthly-plan/:kind/:month", isLoggedIn, generateMonthlyPlan);
+router.delete("/monthly-plan/:kind/:month", isLoggedIn, deleteMonthlyPlan);
 
 router.get("/", isLoggedIn, getCongregationInfo);
 router.get("/:congregation_id/activities", isLoggedIn, getAllCongregationActivities);

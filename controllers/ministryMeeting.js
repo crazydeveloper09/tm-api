@@ -4,7 +4,7 @@ import flash from "connect-flash";
 import methodOverride from "method-override";
 import { __dirname } from "../app.js";
 import { months } from "../helpers.js";
-import i18n from "i18n";
+import { translate } from "../requestLocalization.js";
 import { sendNotificationToPreacher } from "../notifications.js";
 const app = express();
 
@@ -38,8 +38,8 @@ export const getListOfMinistryMeetingsOfPreacher = (req, res, next) => {
 }
 
 export const createMinistryMeeting = (req, res, next) => {
-    i18n.setLocale(req.query.locale);
-    let month = `${i18n.__(months[new Date(req.body.date).getMonth()])} ${new Date(req.body.date).getFullYear()}`;
+
+    let month = `${translate(months[new Date(req.body.date).getMonth()])} ${new Date(req.body.date).getFullYear()}`;
     let newMinistryMeeting = {
         place: req.body.place,
         defaultPlace: req.body.defaultPlace,
@@ -58,7 +58,7 @@ export const createMinistryMeeting = (req, res, next) => {
             }
             if(req.body.lead){
                 createdMinistryMeeting.lead = req.body.lead;
-                sendNotificationToPreacher(req.body.lead, i18n.__("leadMiniLabel"), createdMinistryMeeting.date)
+                sendNotificationToPreacher(req.body.lead, translate("leadMiniLabel"), createdMinistryMeeting.date)
             }
             createdMinistryMeeting.save();
             res.json(createdMinistryMeeting);
@@ -69,7 +69,7 @@ export const createMinistryMeeting = (req, res, next) => {
 
 
 export const editMinistryMeeting = (req, res, next) => {
-    i18n.setLocale(req.query.locale);
+
     MinistryMeeting
         .findById(req.params.ministryMeeting_id)
         .exec()
@@ -80,7 +80,7 @@ export const editMinistryMeeting = (req, res, next) => {
             if(req.body.ministryMeeting.lead !== "" && ministryMeeting.lead?.toString() !== req.body.ministryMeeting.lead){
               console.log(ministryMeeting.lead, req.body.ministryMeeting.lead)
                 ministryMeeting.lead = req.body.ministryMeeting.lead;
-                sendNotificationToPreacher(req.body.ministryMeeting.lead, i18n.__("leadMiniLabel"), ministryMeeting.date)
+                sendNotificationToPreacher(req.body.ministryMeeting.lead, translate("leadMiniLabel"), ministryMeeting.date)
             }
             
             ministryMeeting.place = req.body.ministryMeeting.place;

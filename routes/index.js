@@ -1,5 +1,6 @@
+import { shareIdea, raiseIssue, helpInTranslation } from "../controllers/contribution.js";
 import express from "express";
-import { authenticateCongregation, logOutCongregation, askAccess, sendSupportEmail, registerDevice, shareIdea, raiseIssue, helpInTranslation, renderPrivacyPolicy, renderSupportForm, renderForgotForm, renderResetSuccessPage, renderResetForm, sendPasswordResetEmail, resetPassword, editCongregationEmailHash } from "../controllers/index.js";
+import { authenticateCongregation, logOutCongregation, askAccess, sendSupportEmail, registerDevice, renderPrivacyPolicy, renderSupportForm, renderForgotForm, renderResetSuccessPage, renderResetForm, sendPasswordResetEmail, resetPassword, editCongregationEmailHash } from "../controllers/index.js";
 
 const router = express.Router({mergeParams: true});
 

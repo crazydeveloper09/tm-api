@@ -25,6 +25,7 @@ import audioVideoRoutes from './routes/audioVideo.js';
 import ordinalRoutes from './routes/ordinal.js';
 import cors from 'cors';
 import i18n from "i18n";
+import { requestLocale, supportedLocales, translate } from "./requestLocalization.js";
 import crypto from "crypto";
 
 if (typeof global.crypto === 'undefined') {
@@ -52,13 +53,15 @@ dotenv.config();
 mongoose.connect(process.env.DATABASE_URL, {useNewUrlParser: true, useUnifiedTopology: true})
 
 i18n.configure({
-    locales: ["en", "pl"],
+    locales: supportedLocales,
+    updateFiles: false,
    	register: global,
 	defaultLocale: 'en',
     directory: __dirname + '/locales',
 })
 
 app.use(i18n.init);
+app.use(requestLocale);
 app.use(expressSession({
     secret: "heheszki",
     resave: true,
@@ -68,7 +71,7 @@ app.use(function(req, res, next) {
     res.locals.error = req.flash("error");
     res.locals.success = req.flash("success");
     res.locals.currentUser = req.user;
-    res.locals.language = i18n;
+    res.locals.language = { __: translate };
     next();
 });
 app.use(passport.initialize());

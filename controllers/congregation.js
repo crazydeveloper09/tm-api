@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import { currentPlanMonth, generateMonth, normalizeRules, prepareMeetingPrograms } from "./monthlyPlan.js";
 import express from "express";
 import Congregation from "../models/congregation.js";
 import MinistryGroup from "../models/ministryGroup.js";
@@ -9,7 +11,7 @@ import node_geocoder from "node-geocoder";
 import methodOverride from "method-override";
 import { hashEmail, sendEmail } from "../helpers.js";
 import Activity from "../models/activity.js";
-import i18n from "i18n";
+import { currentLocale, translate } from "../requestLocalization.js";
 
 dotenv.config();
 
@@ -56,7 +58,13 @@ export const editCongregation = (req, res, next) => {
 }
 
 export const registerCongregation = (req, res, next) => {
-    i18n.setLocale(req.query.locale);
+    let scheduleRules;
+    try {
+        scheduleRules = normalizeRules(req.body.scheduleRules ?? []);
+    } catch (error) {
+        return res.status(400).json({ message: error.message });
+    }
+
             let verificationCode = '';
             for (let i = 0; i <= 5; i++) {
                 let number = Math.floor(Math.random() * 10);
@@ -67,6 +75,8 @@ export const registerCongregation = (req, res, next) => {
             let secondAdminEmailHash = hashEmail(req.body.secondAdminEmail);
             let newUser = new Congregation({
                 username: req.body.username,
+                scheduleRules,
+                scheduleLocale: currentLocale(),
                 territoryServantEmail: req.body.mainAdminEmail,
                 ministryOverseerEmail: req.body.secondAdminEmail,
                 territoryServantEmailHash: mainAdminEmailHash,
@@ -80,8 +90,8 @@ export const registerCongregation = (req, res, next) => {
                     return res.send(err.message);
                 } 
                 passport.authenticate("local")(req, res, function() {
-                    const subject = i18n.__("emailVerificationTitle");
-                    const emailText = i18n.__("emailVerificationMessage");
+                    const subject = translate("emailVerificationTitle");
+                    const emailText = translate("emailVerificationMessage");
                     sendEmail(subject, congregation.territoryServantEmail, emailText, congregation)
                     sendEmail(subject, congregation.ministryOverseerEmail, emailText, congregation)
                     res.json({userID: congregation._id});
@@ -90,36 +100,43 @@ export const registerCongregation = (req, res, next) => {
     
 }
 
-export const verifyCongregation = (req, res, next) => {
-    i18n.setLocale(req.language);
-    Congregation
-        .findOne({
-            $and: [
-                {_id: req.params.congregation_id},
-                {verificationExpires: { $gt: Date.now()}},
-            ]
-        })
-        .exec()
-        .then((congregation) => {
-            if(congregation){
-                if(congregation.verificationNumber === +req.body.code){
-                    congregation.verificated = true;
-                    congregation.save();
-        
-                    const token = jwt.sign({ userId: congregation._id }, process.env.JWT_SECRET)
-                    res.send({message: `Witaj w Congregation Planner`, token})
-                } else {
-                    res.json(i18n.__("wrongCode"))
-                }
-            } else {
-                res.json(i18n.__("expiredCode"))
-            }
-        })
-        .catch((err) => console.log(err))
-}
+export const verifyCongregation = async (req, res, next) => {
+    const id = req.params.congregation_id;
+    const code = String(req.body.code);
+    if (!mongoose.Types.ObjectId.isValid(id) || !/^\d{6}$/.test(code)) return res.sendStatus(422);
+
+    let session;
+    try {
+        const month = currentPlanMonth();
+        const verification = {
+            _id: id,
+            verificated: false,
+            verificationExpires: { $gt: new Date() },
+            verificationNumber: Number(code),
+        };
+        const pending = await Congregation.findOne(verification);
+        if (!pending) return res.status(422).json({ message: translate("wrongCode") });
+        const programs = await prepareMeetingPrograms(pending, month);
+
+        session = await mongoose.startSession();
+        await session.withTransaction(async () => {
+            const congregation = await Congregation.findOneAndUpdate({
+                ...verification, verificationExpires: { $gt: new Date() },
+            }, { $set: { verificated: true }, $unset: { verificationNumber: "", verificationExpires: "" } }, { new: true, session });
+            if (!congregation) throw Object.assign(new Error(translate("wrongCode")), { status: 422 });
+            await generateMonth(congregation, month, session, programs);
+        });
+        res.json({ message: translate("welcomePlanner"), token: jwt.sign({ userId: id }, process.env.JWT_SECRET) });
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ message: error.message });
+        next(error);
+    } finally {
+        if (session) await session.endSession();
+    }
+};
 
 export const resendVerificationCode = (req, res, next) => {
-    i18n.setLocale(req.query.locale);
+
     Congregation
         .findById(req.params.congregation_id)
         .exec()
@@ -133,11 +150,11 @@ export const resendVerificationCode = (req, res, next) => {
             congregation.verificationNumber = verificationCode;
             congregation.verificationExpires = Date.now() + 360000;
             congregation.save()
-            const subject = i18n.__("resendEmailVerificationTitle");
-            const emailText = i18n.__("resendEmailVerificationMessage");
+            const subject = translate("resendEmailVerificationTitle");
+            const emailText = translate("resendEmailVerificationMessage");
             sendEmail(subject, congregation.territoryServantEmail, emailText, congregation)
             sendEmail(subject, congregation.ministryOverseerEmail, emailText, congregation)
-            res.json("Poprawnie wysłano kod weryfikacyjny");
+            res.json(translate("verificationCodeSent"));
         })
         .catch((err) => console.log(err))
 }
@@ -186,7 +203,7 @@ export const resendTwoFactorCode = (req, res, next) => {
             
             sendEmail(subject, congregation.territoryServantEmail, emailText, congregation, req.query.app)
             sendEmail(subject, congregation.ministryOverseerEmail, emailText, congregation, req.query.app)
-            res.send("Poprawnie wysłano kod do dwustopniwej weryfikacji");
+            res.send(translate("twoFactorCodeSent"));
         })
         .catch((err) => console.log(err))
 }

@@ -8,8 +8,9 @@ import { months } from "../helpers.js";
 import MeetingAssignment from "../models/meetingAssignment.js";
 import ordinal from "../models/ordinal.js";
 import audioVideo from "../models/audioVideo.js";
-import i18n from "i18n";
+import { currentLocale, translate } from "../requestLocalization.js";
 import { sendNotificationToPreacher } from "../notifications.js";
+import { meetingProgramAssignments, meetingProgramFields } from "./meetingProgram.js";
 import { getWeekProgram } from "../fetchProgram.js";
 const app = express();
 
@@ -126,41 +127,28 @@ export const getListOfMeetings = (req, res, next) => {
 }
 
 export const createMeeting = async (req, res, next) => {
-    i18n.setLocale(req.query.locale);
-    
-    const meetingKind = req.body.type === i18n.__("weekend") ? "weekend" : "week";
-    const weekProgram = await getWeekProgram(new Date(req.body.date).toLocaleDateString("pl-PL"), req.query.locale, meetingKind);
-    console.log(weekProgram)
-    let month = `${i18n.__(months[new Date(req.body.date).getMonth()])} ${new Date(req.body.date).getFullYear()}`;
+    const locale = currentLocale();
+    const date = new Date(req.body.date);
+    if (!Number.isFinite(date.getTime())) return res.sendStatus(400);
+    const meetingKind = req.body.type === translate("weekend") || req.body.type === "weekend" ? "weekend" : "week";
+    let weekProgram;
+    try {
+        weekProgram = await getWeekProgram(date.toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw" }), locale, meetingKind);
+    } catch (error) {
+        if (error.status) return res.status(error.status).json({ message: error.message });
+        return next(error);
+    }
+
+    let month = `${translate(months[new Date(req.body.date).getMonth()])} ${new Date(req.body.date).getFullYear()}`;
 
     let newMeeting = {
         date: req.body.date,
         month,
         type: req.body.type,
-        midSong: meetingKind === "weekend" ? weekProgram?.w_study_opening_song : weekProgram?.mwb_song_middle,
-        endSong: meetingKind === "weekend" ? weekProgram?.w_study_concluding_song : weekProgram?.mwb_song_conclude
+        ...meetingProgramFields(weekProgram, meetingKind)
     }
 
-    const defaultAssignmentsMap = {
-        weekend: [
-            { type: "bibleTalk" },
-            { type: "watchtowerStudy", topic: weekProgram?.w_study_title },
-        ],
-        week: [
-            { type: "treasuresFromGodsWord", topic: weekProgram?.mwb_tgw_talk },
-            { type: "treasuresFromGodsWord", defaultTopic: i18n.__("spiritualGems") },
-            { type: "treasuresFromGodsWord", defaultTopic: i18n.__("bibleReading") },
 
-            { type: "applyYourselfToMinistry", topic: weekProgram?.mwb_ayf_part1_type || weekProgram?.mwb_ayf_part1 },
-            { type: "applyYourselfToMinistry", topic: weekProgram?.mwb_ayf_part2_type || weekProgram?.mwb_ayf_part3 },
-            { type: "applyYourselfToMinistry", topic: weekProgram?.mwb_ayf_part3_type || weekProgram?.mwb_ayf_part2 },
-            weekProgram.mwb_ayf_count === 4 ? {type: "applyYourselfToMinistry", topic: weekProgram?.mwb_ayf_part4_type || weekProgram?.mwb_ayf_part4}: null,
-
-            { type: "livingAsChristians", topic: weekProgram?.mwb_lc_part1 },
-            weekProgram.lc_count === 2 ? { type: "livingAsChristians", topic: weekProgram?.mwb_lc_part2 }: null,
-            { type: "livingAsChristians", defaultTopic: i18n.__("congregationStudy") },
-        ]
-    };
 
     Meeting
         .create(newMeeting)
@@ -175,28 +163,20 @@ export const createMeeting = async (req, res, next) => {
             }
             if(req.body.lead !== ""){
                 createdMeeting.lead = req.body.lead;
-                sendNotificationToPreacher(req.body.lead, i18n.__("leadLabel"), createdMeeting.date)
+                sendNotificationToPreacher(req.body.lead, translate("leadLabel"), createdMeeting.date)
             }
-            if(req.body.type === i18n.__("weekend") && req.body.beginSong !== ""){
+            if(meetingKind === "weekend" && req.body.beginSong !== ""){
                 createdMeeting.beginSong = +req.body.beginSong;
-            }
-            if(req.body.type === i18n.__("midWeek")){
-                createdMeeting.beginSong = weekProgram.mwb_song_first;
             }
             if(req.body.beginPrayer !== ""){
                 createdMeeting.beginPrayer = req.body.beginPrayer;
-                sendNotificationToPreacher(req.body.beginPrayer, i18n.__("beginPrayerLabel"), createdMeeting.date)
+                sendNotificationToPreacher(req.body.beginPrayer, translate("beginPrayerLabel"), createdMeeting.date)
             }
             if(req.body.endPrayer !== ""){
                 createdMeeting.endPrayer = req.body.endPrayer;
-                sendNotificationToPreacher(req.body.endPrayer, i18n.__("endPrayerLabel"), createdMeeting.date)
+                sendNotificationToPreacher(req.body.endPrayer, translate("endPrayerLabel"), createdMeeting.date)
             }
-            const assignmentsData = defaultAssignmentsMap[meetingKind].filter(a => a !== null).map(a => ({
-                type: a?.type,
-                defaultTopic: a?.defaultTopic || "",
-                topic: a?.topic || "",
-                meeting: createdMeeting._id
-            }));
+            const assignmentsData = meetingProgramAssignments(weekProgram, meetingKind, locale, createdMeeting._id);
             MeetingAssignment.insertMany(assignmentsData)
                 .then(createdAssignments => {
                     createdMeeting.assignments = createdAssignments.map(a => a._id);
@@ -213,7 +193,7 @@ export const createMeeting = async (req, res, next) => {
 
 
 export const editMeeting = (req, res, next) => {
-    i18n.setLocale(req.query.locale);
+
     Meeting
         .findById(req.params.meeting_id)
         .exec()
@@ -226,7 +206,7 @@ export const editMeeting = (req, res, next) => {
             }
             if(req.body.meeting.lead !== "" && meeting.lead?.toString() !== req.body.meeting.lead){
                 meeting.lead = req.body.meeting.lead;
-                sendNotificationToPreacher(req.body.meeting.lead, i18n.__("leadLabel"), meeting.date)
+                sendNotificationToPreacher(req.body.meeting.lead, translate("leadLabel"), meeting.date)
             }
             if(req.body.meeting.beginSong !== ""){
                 meeting.beginSong = +req.body.meeting.beginSong;
@@ -239,11 +219,11 @@ export const editMeeting = (req, res, next) => {
             }
             if(req.body.meeting.beginPrayer !== "" && meeting.beginPrayer?.toString() !== req.body.meeting.beginPrayer){
                 meeting.beginPrayer = req.body.meeting.beginPrayer;
-                sendNotificationToPreacher(req.body.meeting.beginPrayer, i18n.__("beginPrayerLabel"), meeting.date)
+                sendNotificationToPreacher(req.body.meeting.beginPrayer, translate("beginPrayerLabel"), meeting.date)
             }
             if(req.body.meeting.endPrayer !== "" && meeting.endPrayer?.toString() !== req.body.meeting.endPrayer){
                 meeting.endPrayer = req.body.meeting.endPrayer;
-                sendNotificationToPreacher(req.body.meeting.endPrayer, i18n.__("endPrayerLabel"), meeting.date)
+                sendNotificationToPreacher(req.body.meeting.endPrayer, translate("endPrayerLabel"), meeting.date)
             }
             meeting.date = req.body.meeting.date;
       

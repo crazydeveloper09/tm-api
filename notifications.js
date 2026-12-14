@@ -2,7 +2,7 @@ import Preacher from "./models/preacher.js";
 import {
     Expo
 } from "expo-server-sdk";
-import i18n from "i18n";
+import { currentLocale, translate } from "./requestLocalization.js";
 import admin from 'firebase-admin';
 import apn from 'apn';
 import fs from 'fs';
@@ -94,8 +94,8 @@ async function sendNotificationToPreacher(userId, description, date, data = {}) 
             const apnsTokens = [];
           
              const message = {
-                    title: i18n.__("notificationTitle"),
-                    body: `${i18n.__("notificationBodyPart1")} ${description} ${date.toLocaleDateString("pl-PL")}. ${i18n.__("notificationBodyPart2")}`,
+                    title: translate("notificationTitle"),
+                    body: `${translate("notificationBodyPart1")} ${description} ${new Date(date).toLocaleDateString(currentLocale())}. ${translate("notificationBodyPart2")}`,
                     data: {
                         ...data,
                         userId

@@ -2,7 +2,7 @@ import mailgun from 'mailgun-js';
 import passport from 'passport';
 import Checkout from './models/checkout.js';
 import crypto from 'crypto';
-import i18n from 'i18n';
+import { translate } from "./requestLocalization.js";
 import dotenv from 'dotenv';
 
 dotenv.config();
@@ -41,9 +41,9 @@ export const sendEmail = async (subject, to, text, congregation, app) => {
         verificationCode: congregation.verificationNumber,
         appName: 'Congregation Planner',
         headerColor: '#1f8aad',
-        mailWelcome: i18n.__("mailWelcome"),
-        mailGreetings: i18n.__("mailGreetings"),
-        automaticMessageInfo: i18n.__("automaticMessageInfo"),
+        mailWelcome: translate("mailWelcome"),
+        mailGreetings: translate("mailGreetings"),
+        automaticMessageInfo: translate("automaticMessageInfo"),
     })
     const data = {
         from: `Weryfikacja konta Congregation Planner <admin@websiteswithpassion.pl>`,
@@ -69,9 +69,9 @@ export const sendEmailWithLink = async (subject, to, text, congregation, linkURL
         linkText,
         appName: 'Congregation Planner',
         headerColor: '#1f8aad',
-        mailWelcome: i18n.__("mailWelcome"),
-        mailGreetings: i18n.__("mailGreetings"),
-        automaticMessageInfo: i18n.__("automaticMessageInfo"),
+        mailWelcome: translate("mailWelcome"),
+        mailGreetings: translate("mailGreetings"),
+        automaticMessageInfo: translate("automaticMessageInfo"),
     })
     const data = {
         from: `Weryfikacja konta Congregation Planner <admin@websiteswithpassion.pl>`,
